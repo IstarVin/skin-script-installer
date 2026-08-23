@@ -41,6 +41,7 @@ data class ScriptWithStatus(
     val latestInstallation: Installation? = null,
     val heroName: String? = null,
     val heroIcon: String? = null,
+    val heroCatalogId: Long? = null,
     val originalSkinName: String? = null,
     val replacementSkinName: String? = null
 ) {
@@ -55,6 +56,8 @@ sealed interface ScriptListItem {
     val key: String
     val heroName: String?
     val heroIcon: String?
+    val heroCatalogId: Long?
+    val latestInstalledAt: Long?
     val originalSkinName: String?
     val replacementSkinName: String?
     val status: String
@@ -64,6 +67,10 @@ sealed interface ScriptListItem {
         override val key: String = "local:${value.script.id}"
         override val heroName: String? = value.heroName
         override val heroIcon: String? = value.heroIcon
+        override val heroCatalogId: Long? = value.heroCatalogId
+        override val latestInstalledAt: Long? = value.latestInstallation
+            ?.takeIf { it.status == InstallationStatus.INSTALLED }
+            ?.installedAt
         override val originalSkinName: String? = value.originalSkinName
         override val replacementSkinName: String? = value.replacementSkinName
         override val status: String = value.status
@@ -72,7 +79,9 @@ sealed interface ScriptListItem {
 
     data class Remote(
         val entry: DownlinkRepositoryEntry,
-        val isDownloading: Boolean = false
+        val isDownloading: Boolean = false,
+        override val heroCatalogId: Long? = null,
+        override val latestInstalledAt: Long? = null
     ) : ScriptListItem {
         override val key: String = "remote:${entry.id}"
         override val heroName: String = entry.heroName
@@ -112,6 +121,8 @@ data class HeroScriptGroup(
     val key: String,
     val title: String,
     val heroIcon: String? = null,
+    val heroCatalogId: Long? = null,
+    val latestInstalledAt: Long? = null,
     val skinReplacementGroups: List<SkinReplacementGroup> = emptyList(),
     val flatScripts: List<ScriptListItem> = emptyList(),
     val isFlat: Boolean = false,
@@ -126,6 +137,7 @@ data class HeroScriptSection(
     val key: String,
     val title: String,
     val heroIcon: String? = null,
+    val heroCatalogId: Long? = null,
     val skinReplacementSections: List<SkinReplacementSection> = emptyList(),
     val flatScripts: List<ScriptListItem> = emptyList(),
     val isFlat: Boolean = false,
@@ -197,6 +209,7 @@ class ScriptListViewModel @Inject constructor(
                         latestInstallation = latestByScriptId[script.id],
                         heroName = hero?.name,
                         heroIcon = hero?.heroIcon,
+                        heroCatalogId = hero?.catalogId,
                         originalSkinName = originalSkin?.name,
                         replacementSkinName = replacementSkin?.name
                     )
@@ -214,16 +227,19 @@ class ScriptListViewModel @Inject constructor(
     private val scriptListItems: StateFlow<List<ScriptListItem>> = combine(
         scriptsWithStatus,
         _downlinkEntries,
-        _downloadingDownlinkIds
-    ) { localScripts, downlinkEntries, downloadingIds ->
+        _downloadingDownlinkIds,
+        heroes
+    ) { localScripts, downlinkEntries, downloadingIds, heroList ->
         val localItems = localScripts.map { ScriptListItem.Local(it) }
         val localKeys = localScripts.mapNotNull { it.classificationKey() }.toSet()
+        val heroCatalogIdByName = heroList.associate { it.name to it.catalogId }
         val remoteItems = downlinkEntries
             .filterNot { it.classificationKey() in localKeys }
             .map { entry ->
                 ScriptListItem.Remote(
                     entry = entry,
-                    isDownloading = entry.id in downloadingIds
+                    isDownloading = entry.id in downloadingIds,
+                    heroCatalogId = heroCatalogIdByName[entry.heroName]
                 )
             }
         localItems + remoteItems
@@ -249,6 +265,7 @@ class ScriptListViewModel @Inject constructor(
                 key = group.key,
                 title = group.title,
                 heroIcon = group.heroIcon,
+                heroCatalogId = group.heroCatalogId,
                 skinReplacementSections = group.skinReplacementGroups.map { replGroup ->
                     SkinReplacementSection(
                         key = replGroup.key,
@@ -315,7 +332,7 @@ class ScriptListViewModel @Inject constructor(
         userSelectionManager.observeFileService(viewModelScope)
         observeHeroSections()
         viewModelScope.launch {
-            if (repository.getHeroCount() == 0) {
+            if (repository.getCatalogHeroCount() == 0) {
                 fetchHeroCatalogUseCase.execute()
             }
             fetchDownlinkScripts()
@@ -361,9 +378,20 @@ class ScriptListViewModel @Inject constructor(
     }
 
     fun toggleSection(sectionKey: String) {
-        _expandedSectionKeys.value = _expandedSectionKeys.value.toMutableSet().apply {
-            if (!add(sectionKey)) {
+        val currentExpandedKeys = _expandedSectionKeys.value
+        val isExpanded = sectionKey in currentExpandedKeys
+
+        _expandedSectionKeys.value = buildSet {
+            addAll(currentExpandedKeys)
+            if (isExpanded) {
                 remove(sectionKey)
+
+                heroScriptGroups.value
+                    .firstOrNull { it.key == sectionKey }
+                    ?.skinReplacementGroups
+                    ?.forEach { remove(it.key) }
+            } else {
+                add(sectionKey)
             }
         }
     }
@@ -594,6 +622,10 @@ class ScriptListViewModel @Inject constructor(
                         key = heroKey,
                         title = "Uncategorized",
                         heroIcon = null,
+                        heroCatalogId = null,
+                        latestInstalledAt = scriptsForHero.mapNotNull {
+                            it.latestInstalledAt
+                        }.maxOrNull(),
                         flatScripts = scriptsForHero,
                         isFlat = true,
                         hasInstalledScript = scriptsForHero.any {
@@ -618,6 +650,10 @@ class ScriptListViewModel @Inject constructor(
                         key = heroKey,
                         title = heroKey,
                         heroIcon = scriptsForHero.firstOrNull()?.heroIcon,
+                        heroCatalogId = scriptsForHero.firstOrNull()?.heroCatalogId,
+                        latestInstalledAt = scriptsForHero.mapNotNull {
+                            it.latestInstalledAt
+                        }.maxOrNull(),
                         skinReplacementGroups = replacementGroups,
                         isFlat = false,
                         hasInstalledScript = scriptsForHero.any {
@@ -629,6 +665,17 @@ class ScriptListViewModel @Inject constructor(
                     )
                 }
             }
+            .sortedWith(
+                compareBy<HeroScriptGroup> {
+                    when {
+                        it.hasInstalledScript -> 0
+                        it.key == UNCATEGORIZED_SECTION_KEY -> 2
+                        else -> 1
+                    }
+                }
+                    .thenByDescending { it.latestInstalledAt ?: Long.MIN_VALUE }
+                    .thenByDescending { it.heroCatalogId ?: Long.MIN_VALUE }
+            )
     }
 
     private fun ScriptWithStatus.classificationKey(): String? {

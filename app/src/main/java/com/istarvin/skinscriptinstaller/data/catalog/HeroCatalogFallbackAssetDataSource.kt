@@ -2,6 +2,7 @@ package com.istarvin.skinscriptinstaller.data.catalog
 
 import android.content.Context
 import com.google.gson.Gson
+import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogItem
 import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogResponse
 import com.istarvin.skinscriptinstaller.data.network.dto.toHeroCatalogItems
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,7 +17,7 @@ class HeroCatalogFallbackAssetDataSource @Inject constructor(
 ) {
     private val gson = Gson()
 
-    fun loadItems(): List<Pair<String, String>> {
+    fun loadItems(): List<HeroCatalogItem> {
         val json = context.assets.open(FALLBACK_ASSET_FILE_NAME)
             .bufferedReader()
             .use { it.readText() }

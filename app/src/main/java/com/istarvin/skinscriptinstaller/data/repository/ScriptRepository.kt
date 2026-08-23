@@ -14,6 +14,7 @@ import com.istarvin.skinscriptinstaller.data.db.entity.SkinScript
 import com.istarvin.skinscriptinstaller.data.db.query.FileOwnershipConflict
 import com.istarvin.skinscriptinstaller.data.db.query.HeroInstallationConflict
 import com.istarvin.skinscriptinstaller.data.db.query.LatestInstalledScript
+import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogItem
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -165,13 +166,18 @@ class ScriptRepository @Inject constructor(
 
     suspend fun getHeroCount(): Int = heroDao.count()
 
-    suspend fun syncHeroCatalog(items: List<Pair<String, String>>) {
+    suspend fun getCatalogHeroCount(): Int = heroDao.countWithCatalogId()
+
+    suspend fun syncHeroCatalog(items: List<HeroCatalogItem>) {
         if (items.isEmpty()) return
         appDatabase.withTransaction {
-            val heroes = items.map { (name, _) -> Hero(name = name) }
+            val heroes = items.map { item ->
+                Hero(name = item.name, catalogId = item.catalogId)
+            }
             heroDao.insertAllIgnore(heroes)
-            items.forEach { (name, iconUrl) ->
-                heroDao.updateHeroIconByName(name, iconUrl)
+            items.forEach { item ->
+                heroDao.updateHeroIconByName(item.name, item.iconUrl)
+                heroDao.updateCatalogIdByName(item.name, item.catalogId)
             }
         }
     }

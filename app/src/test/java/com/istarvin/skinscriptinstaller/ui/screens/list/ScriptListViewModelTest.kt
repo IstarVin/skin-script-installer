@@ -139,8 +139,8 @@ class ScriptListViewModelTest {
     @Test
     fun `heroScriptSections groups scripts by hero and uncategorized by default`() = runTest {
         val heroes = listOf(
-            Hero(id = 1L, name = "Miya"),
-            Hero(id = 2L, name = "Layla")
+            Hero(id = 1L, name = "Miya", catalogId = 2L),
+            Hero(id = 2L, name = "Layla", catalogId = 1L)
         )
         val scripts = listOf(
             SkinScript(id = 1L, name = "Miya Epic", storagePath = "/path/1", heroId = 1L),
@@ -202,6 +202,54 @@ class ScriptListViewModelTest {
         assertTrue(result.first { it.title == "Miya" }.hasInstalledScript)
         assertFalse(result.first { it.title == "Layla" }.hasInstalledScript)
         assertFalse(result.any { it.hasReplacedScript })
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `heroScriptSections puts most recently installed hero first`() = runTest {
+        val heroes = listOf(
+            Hero(id = 1L, name = "Miya", catalogId = 1L),
+            Hero(id = 2L, name = "Layla", catalogId = 2L),
+            Hero(id = 3L, name = "Nana", catalogId = 3L)
+        )
+        val scripts = listOf(
+            SkinScript(id = 1L, name = "Miya Epic", storagePath = "/path/1", heroId = 1L),
+            SkinScript(id = 2L, name = "Layla Basic", storagePath = "/path/2", heroId = 2L),
+            SkinScript(id = 3L, name = "Nana Basic", storagePath = "/path/3", heroId = 3L)
+        )
+        val installations = listOf(
+            Installation(
+                id = 10L,
+                scriptId = 1L,
+                userId = 0,
+                installedAt = 100L,
+                status = InstallationStatus.INSTALLED
+            ),
+            Installation(
+                id = 11L,
+                scriptId = 2L,
+                userId = 0,
+                installedAt = 200L,
+                status = InstallationStatus.INSTALLED
+            )
+        )
+
+        every { repository.getAllHeroes() } returns flowOf(heroes)
+        every { repository.getAllScripts() } returns flowOf(scripts)
+        every { repository.getLatestInstallations(0) } returns flowOf(installations)
+
+        createViewModel()
+
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.heroScriptSections.collect {}
+        }
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("Layla", "Miya", "Nana"),
+            viewModel.heroScriptSections.value.map { it.title }
+        )
 
         collectJob.cancel()
     }
@@ -388,6 +436,45 @@ class ScriptListViewModelTest {
 
         result = viewModel.heroScriptSections.value
         assertFalse(result.first { it.key == "Miya" }.isExpanded)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `collapsing hero section also collapses its skin sections`() = runTest {
+        val heroes = listOf(Hero(id = 1L, name = "Miya"))
+        val scripts = listOf(
+            SkinScript(id = 1L, name = "Miya Epic", storagePath = "/path/1", heroId = 1L)
+        )
+
+        every { repository.getAllHeroes() } returns flowOf(heroes)
+        every { repository.getAllScripts() } returns flowOf(scripts)
+
+        createViewModel()
+
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.heroScriptSections.collect {}
+        }
+        advanceUntilIdle()
+
+        val skinKey = viewModel.heroScriptSections.value
+            .single { it.key == "Miya" }
+            .skinReplacementSections
+            .single()
+            .key
+
+        viewModel.toggleSection("Miya")
+        viewModel.toggleSection(skinKey)
+        advanceUntilIdle()
+        assertTrue(viewModel.heroScriptSections.value.single { it.key == "Miya" }
+            .skinReplacementSections.single().isExpanded)
+
+        viewModel.toggleSection("Miya")
+        viewModel.toggleSection("Miya")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.heroScriptSections.value.single { it.key == "Miya" }
+            .skinReplacementSections.single().isExpanded)
 
         collectJob.cancel()
     }

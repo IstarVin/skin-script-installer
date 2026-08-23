@@ -44,7 +44,8 @@ data class InstalledFileBackupRecord(
 data class HeroBackupRecord(
     val id: Long,
     val name: String,
-    val heroIcon: String? = null
+    val heroIcon: String? = null,
+    val catalogId: Long? = null
 )
 
 data class SkinBackupRecord(

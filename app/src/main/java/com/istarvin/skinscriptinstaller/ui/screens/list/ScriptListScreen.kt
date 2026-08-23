@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -87,7 +89,7 @@ import com.istarvin.skinscriptinstaller.ui.components.ZipPasswordDialog
 import com.istarvin.skinscriptinstaller.ui.theme.AppAlpha
 import com.istarvin.skinscriptinstaller.ui.theme.AppDimens
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ScriptListScreen(
     onScriptClick: (Long) -> Unit,
@@ -112,11 +114,22 @@ fun ScriptListScreen(
     val pendingClassificationScriptId by viewModel.pendingClassificationScriptId.collectAsState()
     val pendingOpenScriptId by viewModel.pendingOpenScriptId.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val heroSectionKeys = heroScriptSections.map { it.key }
+    // Do not use rememberLazyListState here: it saves the scroll position and can restore a
+    // position from a previous version of the sorted hero list.
+    val heroListState = remember { LazyListState() }
 
     var scriptToDelete by remember { mutableStateOf<ScriptWithStatus?>(null) }
     var showImportChoiceDialog by remember { mutableStateOf(false) }
     var showSearchField by remember { mutableStateOf(searchQuery.isNotBlank()) }
     var zipPasswordText by remember { mutableStateOf("") }
+
+    LaunchedEffect(activeUserId, isRefreshing, heroSectionKeys) {
+        // requestScrollToItem is applied during the next layout pass, after the refreshed and
+        // sorted items have been submitted. This also prevents keyed items from restoring the
+        // previous first visible hero when their order changes.
+        heroListState.requestScrollToItem(0)
+    }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -319,6 +332,7 @@ fun ScriptListScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = heroListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = AppDimens.SpaceXs),

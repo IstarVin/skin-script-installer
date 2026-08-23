@@ -33,8 +33,14 @@ interface HeroDao {
     @Query("SELECT COUNT(*) FROM heroes")
     suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM heroes WHERE catalogId IS NOT NULL")
+    suspend fun countWithCatalogId(): Int
+
     @Query("UPDATE heroes SET heroIcon = :heroIcon WHERE name = :name")
     suspend fun updateHeroIconByName(name: String, heroIcon: String)
+
+    @Query("UPDATE heroes SET catalogId = :catalogId WHERE name = :name")
+    suspend fun updateCatalogIdByName(name: String, catalogId: Long)
 
     @Query("DELETE FROM heroes WHERE id = :id")
     suspend fun deleteById(id: Long)

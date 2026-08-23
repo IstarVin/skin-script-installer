@@ -4,7 +4,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 object DatabaseMigrations {
-    val availablePaths: Set<Pair<Int, Int>> = setOf(1 to 2, 2 to 3, 3 to 4, 4 to 5)
+    val availablePaths: Set<Pair<Int, Int>> = setOf(
+        1 to 2,
+        2 to 3,
+        3 to 4,
+        4 to 5,
+        5 to 6
+    )
 
     val MIGRATION_1_2 = object : Migration(1, 2) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -85,6 +91,12 @@ object DatabaseMigrations {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS index_installed_files_supersededByInstallationId ON installed_files(supersededByInstallationId)"
             )
+        }
+    }
+
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE heroes ADD COLUMN catalogId INTEGER")
         }
     }
 }

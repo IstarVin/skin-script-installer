@@ -18,6 +18,7 @@ object BackupJsonCodec {
                             .put("id", hero.id)
                             .put("name", hero.name)
                             .put("heroIcon", hero.heroIcon)
+                            .put("catalogId", hero.catalogId ?: JSONObject.NULL)
                     )
                 }
             })
@@ -85,7 +86,8 @@ object BackupJsonCodec {
             HeroBackupRecord(
                 id = item.getLong("id"),
                 name = item.getString("name"),
-                heroIcon = item.takeUnless { it.isNull("heroIcon") }?.getString("heroIcon")
+                heroIcon = item.takeUnless { it.isNull("heroIcon") }?.getString("heroIcon"),
+                catalogId = item.optNullableLong("catalogId")
             )
         } ?: emptyList()
 

@@ -88,7 +88,8 @@ class ExportAppDataBackupUseCase @Inject constructor(
                     HeroBackupRecord(
                         id = hero.id,
                         name = hero.name,
-                        heroIcon = hero.heroIcon
+                        heroIcon = hero.heroIcon,
+                        catalogId = hero.catalogId
                     )
                 },
                 skins = skins.map { skin ->

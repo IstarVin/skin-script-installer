@@ -3,6 +3,7 @@ package com.istarvin.skinscriptinstaller.domain
 import com.istarvin.skinscriptinstaller.data.catalog.HeroCatalogFallbackAssetDataSource
 import com.istarvin.skinscriptinstaller.data.network.api.HeroApiService
 import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogData
+import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogItem
 import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogHeroData
 import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogHeroWrapper
 import com.istarvin.skinscriptinstaller.data.network.dto.HeroCatalogRecord
@@ -45,6 +46,7 @@ class FetchHeroCatalogUseCaseTest {
                 records = listOf(
                     HeroCatalogRecord(
                         data = HeroCatalogRecordData(
+                            heroId = 1,
                             hero = HeroCatalogHeroWrapper(
                                 data = HeroCatalogHeroData(
                                     head = "https://cdn/icon-miya.png",
@@ -63,37 +65,61 @@ class FetchHeroCatalogUseCaseTest {
 
         assertTrue(result.isSuccess)
         assertEquals(1, result.getOrNull())
-        coVerify(exactly = 1) { repository.syncHeroCatalog(listOf("Miya" to "https://cdn/icon-miya.png")) }
-        coVerify(exactly = 0) { repository.getHeroCount() }
+        coVerify(exactly = 1) {
+            repository.syncHeroCatalog(
+                listOf(
+                    HeroCatalogItem(
+                        catalogId = 1,
+                        name = "Miya",
+                        iconUrl = "https://cdn/icon-miya.png"
+                    )
+                )
+            )
+        }
+        coVerify(exactly = 0) { repository.getCatalogHeroCount() }
         coVerify(exactly = 0) { fallbackAssetDataSource.loadItems() }
     }
 
     @Test
     fun `execute loads fallback when API fails and hero DB is empty`() = runTest {
         coEvery { heroApiService.getHeroes(any()) } throws RuntimeException("network down")
-        coEvery { repository.getHeroCount() } returns 0
+        coEvery { repository.getCatalogHeroCount() } returns 0
         every { fallbackAssetDataSource.loadItems() } returns listOf(
-            "Layla" to "https://cdn/icon-layla.png"
+            HeroCatalogItem(
+                catalogId = 2,
+                name = "Layla",
+                iconUrl = "https://cdn/icon-layla.png"
+            )
         )
 
         val result = useCase.execute()
 
         assertTrue(result.isSuccess)
         assertEquals(1, result.getOrNull())
-        coVerify(exactly = 1) { repository.getHeroCount() }
-        coVerify(exactly = 1) { repository.syncHeroCatalog(listOf("Layla" to "https://cdn/icon-layla.png")) }
+        coVerify(exactly = 1) { repository.getCatalogHeroCount() }
+        coVerify(exactly = 1) {
+            repository.syncHeroCatalog(
+                listOf(
+                    HeroCatalogItem(
+                        catalogId = 2,
+                        name = "Layla",
+                        iconUrl = "https://cdn/icon-layla.png"
+                    )
+                )
+            )
+        }
         coVerify(exactly = 1) { heroApiService.getHeroes(any()) }
     }
 
     @Test
     fun `execute does not load fallback when API fails and hero DB is not empty`() = runTest {
         coEvery { heroApiService.getHeroes(any()) } throws RuntimeException("network down")
-        coEvery { repository.getHeroCount() } returns 12
+        coEvery { repository.getCatalogHeroCount() } returns 12
 
         val result = useCase.execute()
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 1) { repository.getHeroCount() }
+        coVerify(exactly = 1) { repository.getCatalogHeroCount() }
         coVerify(exactly = 0) { repository.syncHeroCatalog(any()) }
         coVerify(exactly = 0) { fallbackAssetDataSource.loadItems() }
     }

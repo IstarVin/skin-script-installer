@@ -12,5 +12,6 @@ data class Hero(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val heroIcon: String? = null
+    val heroIcon: String? = null,
+    val catalogId: Long? = null
 )

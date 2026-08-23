@@ -43,8 +43,23 @@ data class HeroCatalogRelationTarget(
     @SerializedName("target_hero_id") val targetHeroIds: List<Int> = emptyList()
 )
 
-fun HeroCatalogResponse.toHeroCatalogItems(): List<Pair<String, String>> =
+data class HeroCatalogItem(
+    val catalogId: Long,
+    val name: String,
+    val iconUrl: String
+)
+
+fun HeroCatalogResponse.toHeroCatalogItems(): List<HeroCatalogItem> =
     data?.records?.mapNotNull { record ->
-        val heroData = record.data?.hero?.data ?: return@mapNotNull null
-        if (heroData.name.isNotBlank()) heroData.name to heroData.head else null
+        val recordData = record.data ?: return@mapNotNull null
+        val heroData = recordData.hero?.data ?: return@mapNotNull null
+        if (recordData.heroId > 0 && heroData.name.isNotBlank()) {
+            HeroCatalogItem(
+                catalogId = recordData.heroId.toLong(),
+                name = heroData.name,
+                iconUrl = heroData.head
+            )
+        } else {
+            null
+        }
     }.orEmpty()

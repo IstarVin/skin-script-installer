@@ -20,7 +20,7 @@ import com.istarvin.skinscriptinstaller.data.db.entity.SkinScript
 )
 abstract class AppDatabase : RoomDatabase() {
     companion object {
-        const val DATABASE_VERSION = 5
+        const val DATABASE_VERSION = 6
     }
 
     abstract fun skinScriptDao(): SkinScriptDao
@@ -29,4 +29,3 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun heroDao(): HeroDao
     abstract fun skinDao(): SkinDao
 }
-
