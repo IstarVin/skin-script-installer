@@ -623,7 +623,6 @@ private fun userLabel(userId: Int): String {
 private fun ScriptCard(
     item: ScriptListItem,
     modifier: Modifier = Modifier,
-    showHeroName: Boolean = true,
     onScriptClick: (Long) -> Unit,
     onDeleteClick: (ScriptWithStatus) -> Unit,
     onDownloadClick: (DownlinkRepositoryEntry) -> Unit
@@ -657,20 +656,6 @@ private fun ScriptCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                if (item.isClassified && showHeroName) {
-                    Text(
-                        text = item.heroName ?: "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else if (!item.isClassified && showHeroName) {
-                    Text(
-                        text = "Uncategorized",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppAlpha.MutedText)
-                    )
-                }
-
                 if (item.originalSkinName != null && item.replacementSkinName != null) {
                     Text(
                         text = "${item.originalSkinName} → ${item.replacementSkinName}",
@@ -747,7 +732,6 @@ private fun HeroScriptAccordionSection(
                 ScriptCard(
                     item = item,
                     modifier = Modifier.padding(start = AppDimens.SpaceSm),
-                    showHeroName = false,
                     onScriptClick = onScriptClick,
                     onDeleteClick = onDeleteClick,
                     onDownloadClick = onDownloadClick

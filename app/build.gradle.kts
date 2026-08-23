@@ -20,8 +20,8 @@ android {
         applicationId = "com.istarvin.skinscriptinstaller"
         minSdk = 30
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.10.1"
+        versionCode = 27
+        versionName = "1.10.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
