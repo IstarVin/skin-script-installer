@@ -64,6 +64,38 @@ class DownlinkScriptParserTest {
         assertEquals("Collector", result.single().replacementSkinName)
     }
 
+    @Test
+    fun `parses prefixed titles and catalog name aliases in the new downlink output`() {
+        val html = sampleDownlinkHtml()
+        val heroes = listOf(
+            Hero(id = 1L, name = "Zhuxin"),
+            Hero(id = 2L, name = "Yi Sun-shin"),
+            Hero(id = 3L, name = "Popol and Kupa")
+        )
+
+        val result = parser.parse(html, heroes)
+
+        val zhuxin = result.first { it.title == "Script Zhuxin P.ACE" }
+        assertEquals("Zhuxin", zhuxin.heroName)
+        assertEquals("P.ACE", zhuxin.replacementSkinName)
+        assertEquals("Default", zhuxin.originalSkinName)
+
+        val yiSunShin = result.first { it.title == "Yi Sun-shin (YSS) Collector Revamp" }
+        assertEquals("Yi Sun-shin", yiSunShin.heroName)
+        assertEquals("Collector Revamp", yiSunShin.replacementSkinName)
+
+        val aliasHtml = """
+            <script>
+                const scripts = {
+                    popolKupa: { title: "Popol & Kupa Anniversary", skins: [{ name: "Default", url: "https://sfile.co/example" }] }
+                };
+            </script>
+        """.trimIndent()
+        val popolAndKupa = parser.parse(aliasHtml, heroes).single()
+        assertEquals("Popol and Kupa", popolAndKupa.heroName)
+        assertEquals("Anniversary", popolAndKupa.replacementSkinName)
+    }
+
     private fun sampleDownlinkHtml(): String =
         listOf("sample/downlink.html", "../sample/downlink.html")
             .map(::File)

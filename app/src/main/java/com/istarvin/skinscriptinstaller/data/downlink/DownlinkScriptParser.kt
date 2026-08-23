@@ -20,8 +20,12 @@ class DownlinkScriptParser @Inject constructor() {
             val key = scriptObject.key
             val body = scriptObject.body
             val title = extractStringProperty(body, "title") ?: return@flatMap emptyList()
-            val hero = findTitleHero(title, heroMatchers) ?: return@flatMap emptyList()
-            val replacementSkinName = title.substring(hero.name.length).trim()
+            val heroMatch = findTitleHero(title, heroMatchers) ?: return@flatMap emptyList()
+            val hero = heroMatch.hero
+            val replacementSkinName = title
+                .substring(heroMatch.endIndex)
+                .replaceFirst(LEADING_TITLE_ALIAS, "")
+                .trim(' ', '-', ':', '|')
             if (replacementSkinName.isBlank()) return@flatMap emptyList()
 
             val imageUrl = extractStringProperty(body, "image")
@@ -166,14 +170,47 @@ class DownlinkScriptParser @Inject constructor() {
     private fun findTitleHero(
         title: String,
         heroMatchers: List<Pair<Hero, List<String>>>
-    ): Hero? {
-        val titleWords = normalizeWords(title)
-        return heroMatchers.firstOrNull { (_, heroWords) ->
-            titleWords.size > heroWords.size && titleWords.take(heroWords.size) == heroWords
-        }?.first
+    ): HeroTitleMatch? {
+        val titleWords = tokenizeTitle(title)
+        return heroMatchers.firstNotNullOfOrNull { (hero, heroWords) ->
+            findHeroTitleMatch(hero, heroWords.joinToString(separator = ""), titleWords)
+        }
+    }
+
+    private fun findHeroTitleMatch(
+        hero: Hero,
+        compactHeroName: String,
+        titleWords: List<TitleWord>
+    ): HeroTitleMatch? {
+        for (startIndex in titleWords.indices) {
+            val candidate = StringBuilder()
+            for (endIndex in startIndex until titleWords.size) {
+                candidate.append(titleWords[endIndex].value)
+                when {
+                    candidate.length < compactHeroName.length -> continue
+                    candidate.toString() != compactHeroName -> break
+                    else -> return HeroTitleMatch(hero, titleWords[endIndex].endIndex)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun tokenizeTitle(value: String): List<TitleWord> {
+        val words = mutableListOf<TitleWord>()
+        val wordRegex = Regex("[a-zA-Z0-9]+")
+        wordRegex.findAll(value).forEach { match ->
+            words += TitleWord(match.value.lowercase(), match.range.last + 1)
+        }
+        value.indices.filter { value[it] == '&' }.forEach { index ->
+            words += TitleWord("and", index + 1)
+        }
+        return words.sortedBy { it.endIndex }
     }
 
     private fun normalizeWords(value: String): List<String> = value
+        .replace("&", " and ")
+        .replace(".", "")
         .replace(Regex("[^a-zA-Z0-9\\s]"), " ")
         .lowercase()
         .trim()
@@ -193,4 +230,10 @@ class DownlinkScriptParser @Inject constructor() {
 
     private data class ScriptObject(val key: String, val body: String)
     private data class SkinObject(val name: String, val url: String)
+    private data class HeroTitleMatch(val hero: Hero, val endIndex: Int)
+    private data class TitleWord(val value: String, val endIndex: Int)
+
+    private companion object {
+        val LEADING_TITLE_ALIAS = Regex("^\\s*(?:\\([^)]*\\)\\s*)+")
+    }
 }
