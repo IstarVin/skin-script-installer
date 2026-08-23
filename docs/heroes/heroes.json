@@ -7,6 +7,29 @@
         "data": {
           "hero": {
             "data": {
+              "head": "https://akmweb.youngjoygame.com/web/svnres/img/test/homepage_2_1_88_1201_1/100_71224844b111f09367df00e4f9b97753.png",
+              "name": "Hirara",
+              "smallmap": "https://akmweb.youngjoygame.com/web/svnres/img/test/homepage_2_1_88_1201_1/100_ec67aa6f87226cceb794b3786d14c902.png"
+            }
+          },
+          "hero_id": 133,
+          "relation": {
+            "assist": {
+              "target_hero_id": [55, 19]
+            },
+            "strong": {
+              "target_hero_id": [52, 121, 113, 56]
+            },
+            "weak": {
+              "target_hero_id": [3, 24]
+            }
+          }
+        }
+      },
+      {
+        "data": {
+          "hero": {
+            "data": {
               "head": "https://akmweb.youngjoygame.com/web/svnres/img/mlbb/homepage_2_1_42/100_df7603c292198bf4aa7b551d401ea5c1.png",
               "name": "Marcel",
               "smallmap": "https://akmweb.youngjoygame.com/web/svnres/img/mlbb/homepage_2_1_42/100_82e5c2646276cd907f69cc800057c737.png"
